@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Management;
 using System.Security;
 using System.Security.Principal;
 using System.Text;
@@ -13,8 +12,7 @@ namespace ZapretHappTray
     internal static class StartupTask
     {
         public const string TaskName = "ZapretHappTray";
-        public const int TaskSchemaVersion = 2;
-        private const string LegacyTaskName = "Zapret-Happ-AutoSwitch";
+        public const int TaskSchemaVersion = 3;
 
         public static bool IsInstalled()
         {
@@ -50,7 +48,7 @@ namespace ZapretHappTray
                     "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
                     "  <RegistrationInfo>\r\n" +
                     "    <Author>{0}</Author>\r\n" +
-                    "    <Description>Automatic zapret service switching for Happ VPN.</Description>\r\n" +
+                    "    <Description>Automatic zapret service switching for VPN.</Description>\r\n" +
                     "  </RegistrationInfo>\r\n" +
                     "  <Triggers>\r\n" +
                     "    <LogonTrigger>\r\n" +
@@ -161,60 +159,12 @@ namespace ZapretHappTray
             return true;
         }
 
-        public static void RemoveLegacyTaskAndWatcher()
-        {
-            string output;
-            int code = RunSchtasks(string.Format("/Delete /TN \"{0}\" /F", LegacyTaskName), out output);
-            if (code == 0)
-            {
-                AppLog.Write("Удалена старая задача фонового наблюдателя '" + LegacyTaskName + "'.");
-            }
-
-            try
-            {
-                string query = "SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name='powershell.exe' OR Name='pwsh.exe'";
-                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(query))
-                using (ManagementObjectCollection results = searcher.Get())
-                {
-                    foreach (ManagementObject obj in results)
-                    {
-                        try
-                        {
-                            string commandLine = Convert.ToString(obj["CommandLine"]);
-                            if (string.IsNullOrEmpty(commandLine) ||
-                                commandLine.IndexOf("happ-vpn-autoswitch.ps1", StringComparison.OrdinalIgnoreCase) < 0)
-                            {
-                                continue;
-                            }
-                            uint pidValue = Convert.ToUInt32(obj["ProcessId"]);
-                            if (pidValue == 0)
-                            {
-                                continue;
-                            }
-                            using (Process process = Process.GetProcessById((int)pidValue))
-                            {
-                                process.Kill();
-                                AppLog.Write("Остановлен старый фоновый наблюдатель (PID " + pidValue + ").");
-                            }
-                        }
-                        catch
-                        {
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                AppLog.Write("Очистка старого наблюдателя: " + ex.Message);
-            }
-        }
-
         private static int RunSchtasks(string arguments, out string output)
         {
             output = string.Empty;
             try
             {
-                ProcessStartInfo psi = new ProcessStartInfo("schtasks.exe", arguments);
+                ProcessStartInfo psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"schtasks.exe"), arguments);
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
                 psi.RedirectStandardOutput = true;

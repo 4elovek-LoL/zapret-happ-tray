@@ -32,10 +32,10 @@ namespace ZapretHappTray
             }
 
             bool createdNew;
-            Mutex mutex = new Mutex(true, MutexName, out createdNew);
+            Mutex mutex = new Mutex(true, preview ? MutexName + "_Preview" : MutexName, out createdNew);
             if (!createdNew)
             {
-                if (!startMinimized)
+                if (!startMinimized && !preview)
                 {
                     SignalExistingToShow();
                 }
@@ -59,12 +59,8 @@ namespace ZapretHappTray
             EventWaitHandle showEvent = null;
             try
             {
-                showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+                showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, preview ? ShowEventName + "_Preview" : ShowEventName);
                 SetupExceptionHandling();
-                if (!preview)
-                {
-                    StartupTask.RemoveLegacyTaskAndWatcher();
-                }
 
                 using (MainForm form = new MainForm(startMinimized, showEvent, preview))
                 {
@@ -82,7 +78,7 @@ namespace ZapretHappTray
                 }
                 MessageBox.Show(
                     "Не удалось запустить приложение:\n" + ex.Message,
-                    "Zapret × Happ",
+                    "Zapret × VPN",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
@@ -136,7 +132,7 @@ namespace ZapretHappTray
             {
                 MessageBox.Show(
                     "Для управления службой zapret нужны права администратора.\n" + ex.Message,
-                    "Zapret × Happ",
+                    "Zapret × VPN",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
             }

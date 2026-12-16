@@ -1,0 +1,7 @@
+{
+  "name":"org.zapret.vpnswitch",
+  "description":"Zapret VPN Switch",
+  "path":"VpnBridge21.exe",
+  "type":"stdio",
+  "allowed_origins":["chrome-extension://jihpmjfcgffcodakndjigcmhajehippc/"]
+}

@@ -16,6 +16,20 @@ namespace ZapretHappTray
         private readonly AppSettings _settings;
 
         private ZapretMonitor _monitor;
+        private readonly bool _preview;
+        private readonly EventWaitHandle _active;
+        private Rules _rules;
+
+        private void EditRules()
+        {
+            using (RulesForm form = new RulesForm(_rules,_preview))
+            {
+                if (form.ShowDialog(this) != DialogResult.OK) return;
+                _rules = form.Result;
+                _monitor.Configure(_rules);
+                AppLog.Write("Правила сохранены. Приложений — {0}, сайтов — {1}.", _rules.Apps.Length, _rules.Vpn.Length + _rules.Direct.Length);
+            }
+        }
         private NotifyIcon _tray;
         private ContextMenuStrip _menu;
         private ToolStripMenuItem _miVpn;
@@ -61,7 +75,15 @@ namespace ZapretHappTray
             _showEvent = showEvent;
             _allowVisible = !startMinimized;
 
+            _preview = preview;
+            AppLog.Preview = preview;
             _settings = AppSettings.Load();
+            _rules = Rules.Load();
+            if (!preview)
+            {
+                _active = new EventWaitHandle(false, EventResetMode.ManualReset, Rules.AutoEvent);
+                if (_settings.AutoMode) _active.Set(); else _active.Reset();
+            }
             if (preview)
             {
                 _startupEnabled = _settings.StartWithWindows;
@@ -74,7 +96,7 @@ namespace ZapretHappTray
             BuildUi();
             BuildTray();
 
-            _monitor = new ZapretMonitor("zapret", _settings.AutoMode, preview);
+            _monitor = new ZapretMonitor("zapret", _settings.AutoMode, preview, _rules);
 
             AppLog.Write(
                 "Приложение запущено. Автопереключение: {0}; автозапуск: {1}.",
@@ -144,7 +166,7 @@ namespace ZapretHappTray
             {
                 _settings.StartWithWindows = _startupEnabled;
             }
-            _settings.Save();
+            if (!_preview) _settings.Save();
         }
 
         private static Label MakeLabel(
@@ -191,7 +213,7 @@ namespace ZapretHappTray
             card.Location = location;
             card.Size = new Size(250, 96);
             card.BackColor = Palette.Card;
-            ApplyRoundedRegion(card, 14f);
+            ApplyRoundedRegion(card, 19f);
             Controls.Add(card);
 
             dot = MakeLabel(
@@ -253,7 +275,7 @@ namespace ZapretHappTray
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "Zapret × Happ";
+            Text = "Zapret × VPN";
             DoubleBuffered = true;
             try
             {
@@ -263,9 +285,9 @@ namespace ZapretHappTray
             {
             }
 
-            Font titleFont = new Font("Segoe UI", 20f, FontStyle.Bold, GraphicsUnit.Point);
+            Font titleFont = Soft.Font(20f,true);
             Label title = MakeLabel(
-                "Zapret × Happ",
+                "Zapret × VPN",
                 24,
                 12,
                 400,
@@ -273,13 +295,25 @@ namespace ZapretHappTray
                 titleFont,
                 Palette.Text,
                 Palette.Background);
+            title.Width = 318;
             Controls.Add(title);
+            RoundedButton rules = new RoundedButton();
+            rules.Location = new Point(336, 20);
+            rules.Size = new Size(200, 40);
+            rules.Text = "Приложения и сайты";
+            rules.TextEnabledColor = Palette.ButtonText;
+            rules.Font = new Font("Segoe UI", 10f, FontStyle.Bold);
+            rules.FillColor = Palette.ButtonPrimary;
+            rules.HoverColor = Palette.ButtonPrimaryHover;
+            rules.PressedColor = Palette.ButtonPrimaryPressed;
+            rules.Click += delegate { EditRules(); };
+            Controls.Add(rules);
 
             Label subtitle = MakeLabel(
-                "Автоматическое переключение обхода DPI при активном VPN",
+                "Автоматическое переключение сети",
                 25,
                 52,
-                500,
+                300,
                 20,
                 new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Point),
                 Palette.Muted,
@@ -302,7 +336,7 @@ namespace ZapretHappTray
             Controls.Add(_hint);
 
             Controls.Add(MakeLabel(
-                "Автоматическое переключение",
+                "Автопереключение",
                 24,
                 240,
                 430,
@@ -311,7 +345,7 @@ namespace ZapretHappTray
                 Palette.Text,
                 Palette.Background));
             Controls.Add(MakeLabel(
-                "Следовать за состоянием VPN",
+                "Следить за VPN и применять правила приложений и сайтов",
                 24,
                 262,
                 430,
@@ -353,6 +387,7 @@ namespace ZapretHappTray
             {
                 ApplyStartupDesired(_startupSwitch.Checked);
             };
+            _startupSwitch.Enabled = !_preview;
             Controls.Add(_startupSwitch);
 
             _btnPrimary = new RoundedButton();
@@ -391,7 +426,7 @@ namespace ZapretHappTray
                 Palette.Text,
                 Palette.Background));
             Label logHint = MakeLabel(
-                "обновляется автоматически",
+                "в реальном времени",
                 312,
                 403,
                 224,
@@ -406,7 +441,7 @@ namespace ZapretHappTray
             logBack.Location = new Point(24, 428);
             logBack.Size = new Size(512, 176);
             logBack.BackColor = Palette.LogBackground;
-            ApplyRoundedRegion(logBack, 14f);
+            ApplyRoundedRegion(logBack, 18f);
             Controls.Add(logBack);
 
             _logView = new LogView();
@@ -414,7 +449,7 @@ namespace ZapretHappTray
             logBack.Controls.Add(_logView);
 
             Label footer = MakeLabel(
-                "Zapret × Happ 1.1  ·  служба zapret  ·  журнал: ZapretHappTray.log",
+                "Zapret × VPN  2.1     ·     Один режим для всего компьютера",
                 24,
                 616,
                 512,
@@ -503,6 +538,7 @@ namespace ZapretHappTray
                 _miZapret,
                 new ToolStripSeparator(),
                 _miOpen,
+                new ToolStripMenuItem("Приложения и сайты", null, delegate { EditRules(); }),
                 _miAuto,
                 _miManual,
                 new ToolStripSeparator(),
@@ -515,7 +551,7 @@ namespace ZapretHappTray
 
             _tray = new NotifyIcon();
             _tray.Icon = GetTrayIcon("slate");
-            _tray.Text = "Zapret × Happ";
+            _tray.Text = "Zapret × VPN";
             _tray.ContextMenuStrip = _menu;
             _tray.Visible = true;
             _tray.DoubleClick += delegate { ShowFromTray(); };
@@ -623,7 +659,7 @@ namespace ZapretHappTray
                 {
                     _tray.ShowBalloonTip(
                         1500,
-                        "Zapret × Happ",
+                        "Zapret × VPN",
                         "Приложение свёрнуто в трей и продолжает работать.",
                         ToolTipIcon.Info);
                 }
@@ -640,8 +676,9 @@ namespace ZapretHappTray
                 return;
             }
             _monitor.SetAutoMode(enabled);
+            if (_active != null) { if (enabled) _active.Set(); else _active.Reset(); }
             _settings.AutoMode = enabled;
-            _settings.Save();
+            if (!_preview) _settings.Save();
             RefreshUi();
         }
 
@@ -653,6 +690,7 @@ namespace ZapretHappTray
 
         private void ApplyStartupDesired(bool desired)
         {
+            if (_preview || desired == _startupEnabled) return;
             string error;
             bool ok = desired
                 ? StartupTask.Enable(out error)
@@ -671,7 +709,7 @@ namespace ZapretHappTray
                 {
                     _settings.TaskVersion = StartupTask.TaskSchemaVersion;
                 }
-                _settings.Save();
+                if (!_preview) _settings.Save();
                 _startupSwitch.Checked = _startupEnabled;
                 AppLog.Write(_startupEnabled ? "Автозапуск включён." : "Автозапуск выключен.");
             }
@@ -752,6 +790,7 @@ namespace ZapretHappTray
                 _monitor.Dispose();
                 _monitor = null;
             }
+            if (_active != null) { _active.Reset(); _active.Dispose(); }
             DisposeTrayResources();
             base.OnFormClosed(e);
         }
@@ -812,7 +851,6 @@ namespace ZapretHappTray
 
             bool vpnKnown = _monitor.IsVpnKnown;
             bool vpnUp = _monitor.IsVpnUp;
-            string vpnAdapter = _monitor.VpnAdapter;
             string status = _monitor.ServiceStatus;
             bool installed = _monitor.ServiceInstalled;
             bool auto = _monitor.AutoMode;
@@ -826,23 +864,19 @@ namespace ZapretHappTray
             {
                 SetDot(_vpnDot, Palette.Dim);
                 SetText(_vpnValue, "Проверка...");
-                SetText(_vpnSub, "Поиск VPN-интерфейса");
+                SetText(_vpnSub, "Проверка сетевых адаптеров");
             }
             else if (vpnUp)
             {
                 SetDot(_vpnDot, Palette.Green);
                 SetText(_vpnValue, "Подключён");
-                SetText(
-                    _vpnSub,
-                    string.IsNullOrEmpty(vpnAdapter)
-                        ? "VPN-интерфейс активен"
-                        : "Интерфейс: " + vpnAdapter);
+                SetText(_vpnSub, _monitor.Adapter);
             }
             else
             {
                 SetDot(_vpnDot, Palette.Dim);
                 SetText(_vpnValue, "Отключён");
-                SetText(_vpnSub, "Активных VPN-интерфейсов нет");
+                SetText(_vpnSub, "Нет активных туннелей");
             }
 
             // Zapret card
@@ -918,12 +952,12 @@ namespace ZapretHappTray
             }
             else if (auto && vpnKnown && vpnUp)
             {
-                hintText = "VPN активен — служба zapret остановлена автоматически, чтобы не мешать VPN-туннелю.";
+                hintText = status == "Stopped" ? "VPN активен. После отключения последнего туннеля zapret запустится автоматически." : "VPN подключён. Ожидание остановки zapret…";
                 hintColor = Palette.Muted;
             }
             else if (auto)
             {
-                hintText = "VPN отключён — zapret работает и обходит DPI. При подключении VPN служба остановится сама.";
+                hintText = !vpnKnown ? "Проверяем состояние VPN…" : status == "Running" ? "При подключении VPN служба zapret остановится автоматически." : "VPN отключён. Ожидание запуска zapret…";
                 hintColor = Palette.Muted;
             }
             else
@@ -931,6 +965,12 @@ namespace ZapretHappTray
                 hintText = "Автопереключение на паузе. Управляй службой zapret вручную кнопкой ниже.";
                 hintColor = Palette.Amber;
             }
+            if (auto && installed && error=="" && _monitor.AppMessage!="")
+            {
+                hintText = _monitor.AppMessage;
+                hintColor = Palette.Accent;
+            }
+            if (_preview) hintText = "Предпросмотр. Управление службой и сохранение настроек отключены.";
             SetText(_hint, hintText);
             SetColor(_hint, hintColor);
 
@@ -1069,7 +1109,7 @@ namespace ZapretHappTray
             {
                 zapretText = "недоступна";
             }
-            string trayText = "Zapret × Happ — VPN: " + vpnText + ", Zapret: " + zapretText +
+            string trayText = "Zapret × VPN — VPN: " + vpnText + ", Zapret: " + zapretText +
                 (auto ? " (авто)" : " (вручную)");
             if (trayText.Length > 63)
             {

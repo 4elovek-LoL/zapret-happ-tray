@@ -8,33 +8,33 @@ namespace ZapretHappTray
 {
     internal static class Palette
     {
-        public static readonly Color Background = Color.FromArgb(10, 16, 30);
-        public static readonly Color Card = Color.FromArgb(17, 27, 48);
-        public static readonly Color CardHover = Color.FromArgb(30, 41, 59);
-        public static readonly Color Border = Color.FromArgb(33, 47, 72);
-        public static readonly Color Text = Color.FromArgb(226, 232, 240);
-        public static readonly Color TextSoft = Color.FromArgb(203, 213, 225);
-        public static readonly Color Muted = Color.FromArgb(148, 163, 184);
-        public static readonly Color Dim = Color.FromArgb(100, 116, 139);
-        public static readonly Color Accent = Color.FromArgb(34, 211, 238);
-        public static readonly Color Green = Color.FromArgb(34, 197, 94);
-        public static readonly Color Blue = Color.FromArgb(56, 189, 248);
-        public static readonly Color Amber = Color.FromArgb(251, 191, 36);
-        public static readonly Color Red = Color.FromArgb(248, 113, 113);
-        public static readonly Color LogBackground = Color.FromArgb(7, 13, 25);
+        public static readonly Color Background = Color.FromArgb(32, 33, 45);
+        public static readonly Color Card = Color.FromArgb(44, 46, 64);
+        public static readonly Color CardHover = Color.FromArgb(65, 67, 92);
+        public static readonly Color Border = Color.FromArgb(69, 70, 95);
+        public static readonly Color Text = Color.FromArgb(245, 243, 252);
+        public static readonly Color TextSoft = Color.FromArgb(225, 223, 239);
+        public static readonly Color Muted = Color.FromArgb(184, 184, 208);
+        public static readonly Color Dim = Color.FromArgb(168, 168, 193);
+        public static readonly Color Accent = Color.FromArgb(184, 174, 241);
+        public static readonly Color Green = Color.FromArgb(147, 217, 190);
+        public static readonly Color Blue = Color.FromArgb(173, 201, 250);
+        public static readonly Color Amber = Color.FromArgb(242, 201, 160);
+        public static readonly Color Red = Color.FromArgb(251, 166, 181);
+        public static readonly Color LogBackground = Color.FromArgb(41, 43, 59);
 
-        public static readonly Color ButtonPrimary = Color.FromArgb(8, 145, 178);
-        public static readonly Color ButtonPrimaryHover = Color.FromArgb(6, 182, 212);
-        public static readonly Color ButtonPrimaryPressed = Color.FromArgb(14, 116, 144);
-        public static readonly Color ButtonDanger = Color.FromArgb(185, 28, 28);
-        public static readonly Color ButtonDangerHover = Color.FromArgb(220, 38, 38);
-        public static readonly Color ButtonDangerPressed = Color.FromArgb(153, 27, 27);
-        public static readonly Color ButtonNeutral = Color.FromArgb(30, 41, 59);
-        public static readonly Color ButtonNeutralHover = Color.FromArgb(51, 65, 85);
-        public static readonly Color ButtonNeutralPressed = Color.FromArgb(15, 23, 42);
-        public static readonly Color ButtonDisabled = Color.FromArgb(15, 26, 45);
-        public static readonly Color ButtonDisabledText = Color.FromArgb(71, 85, 105);
-        public static readonly Color ButtonText = Color.FromArgb(236, 254, 255);
+        public static readonly Color ButtonPrimary = Color.FromArgb(197, 186, 248);
+        public static readonly Color ButtonPrimaryHover = Color.FromArgb(212, 203, 255);
+        public static readonly Color ButtonPrimaryPressed = Color.FromArgb(175, 161, 232);
+        public static readonly Color ButtonDanger = Color.FromArgb(243, 175, 193);
+        public static readonly Color ButtonDangerHover = Color.FromArgb(249, 198, 211);
+        public static readonly Color ButtonDangerPressed = Color.FromArgb(229, 154, 181);
+        public static readonly Color ButtonNeutral = Color.FromArgb(55, 57, 79);
+        public static readonly Color ButtonNeutralHover = Color.FromArgb(72, 75, 102);
+        public static readonly Color ButtonNeutralPressed = Color.FromArgb(50, 52, 72);
+        public static readonly Color ButtonDisabled = Color.FromArgb(45, 47, 65);
+        public static readonly Color ButtonDisabledText = Color.FromArgb(147, 148, 173);
+        public static readonly Color ButtonText = Color.FromArgb(45, 37, 70);
     }
 
     internal static class UiDrawing
@@ -83,7 +83,7 @@ namespace ZapretHappTray
             FlatAppearance.BorderSize = 0;
             UseVisualStyleBackColor = false;
             Cursor = Cursors.Hand;
-            Radius = 10f;
+            Radius = 14f;
             FillColor = Palette.Card;
             HoverColor = Palette.CardHover;
             PressedColor = Palette.Border;
@@ -152,7 +152,7 @@ namespace ZapretHappTray
                 TextFormatFlags.NoPrefix |
                 TextFormatFlags.NoPadding);
 
-            if (Focused && Enabled)
+            if (Focused && Enabled && ShowFocusCues)
             {
                 ControlPaint.DrawFocusRectangle(
                     e.Graphics,
@@ -267,7 +267,7 @@ namespace ZapretHappTray
             }
             else
             {
-                track = Color.FromArgb(51, 65, 85);
+                track = Palette.CardHover;
             }
 
             RectangleF trackRect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
@@ -352,7 +352,7 @@ namespace ZapretHappTray
                 ControlStyles.ResizeRedraw,
                 true);
             BackColor = Palette.LogBackground;
-            _font = new Font("Consolas", 8.5f, FontStyle.Regular, GraphicsUnit.Point);
+            _font = new Font("Segoe UI", 9.25f, FontStyle.Regular, GraphicsUnit.Point);
         }
 
         public void SetLines(string[] lines)
@@ -368,8 +368,8 @@ namespace ZapretHappTray
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.Clear(BackColor);
-            int padding = 10;
-            int lineHeight = _font.Height + 4;
+            int padding = 14;
+            int lineHeight = _font.Height + 7;
             int maxLines = Math.Max(1, (Height - padding * 2) / lineHeight);
 
             if (_lines.Length == 0)
@@ -389,6 +389,7 @@ namespace ZapretHappTray
             for (int i = start; i < _lines.Length; i++)
             {
                 string line = _lines[i] ?? string.Empty;
+                if(line.Length>22 && line[0]=='[' && line[20]==']') line=line.Substring(12,8)+"     "+line.Substring(22);
                 Color color = Palette.TextSoft;
                 if (line.IndexOf("Ошибка", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     line.IndexOf("Не удалось", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -398,12 +399,12 @@ namespace ZapretHappTray
                 else if (line.IndexOf("запущена", StringComparison.OrdinalIgnoreCase) >= 0 ||
                          line.IndexOf("VPN отключён", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    color = Color.FromArgb(134, 239, 172);
+                    color = Palette.Green;
                 }
                 else if (line.IndexOf("остановлена", StringComparison.OrdinalIgnoreCase) >= 0 ||
                          line.IndexOf("VPN подключён", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    color = Color.FromArgb(253, 224, 71);
+                    color = Palette.Blue;
                 }
 
                 Rectangle rect = new Rectangle(padding, y, Width - padding * 2, lineHeight);
@@ -533,7 +534,7 @@ namespace ZapretHappTray
                         {
                             graphics.FillPath(fill, path);
                         }
-                        using (Pen border = new Pen(Color.FromArgb(51, 65, 85), 2f))
+                        using (Pen border = new Pen(Palette.CardHover, 2f))
                         {
                             graphics.DrawPath(border, path);
                         }

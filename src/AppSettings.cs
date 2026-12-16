@@ -71,7 +71,7 @@ namespace ZapretHappTray
                     AppPaths.SettingsPath,
                     new string[]
                     {
-                        "# Zapret x Happ settings",
+                        "# Zapret x VPN settings",
                         "AutoMode=" + (AutoMode ? "true" : "false"),
                         "StartWithWindows=" + (StartWithWindows ? "true" : "false"),
                         "TaskVersion=" + TaskVersion
