@@ -1,5 +1,4 @@
 using System;
-using System.Net.NetworkInformation;
 using System.ServiceProcess;
 using System.Threading;
 
@@ -19,6 +18,7 @@ namespace ZapretHappTray
         private bool _vpnUp;
         private bool _vpnCandidate;
         private int _vpnHits;
+        private string _vpnAdapter = string.Empty;
         private string _serviceStatus = "Unknown";
         private bool _serviceInstalled;
         private string _lastError = string.Empty;
@@ -67,6 +67,17 @@ namespace ZapretHappTray
                 lock (_sync)
                 {
                     return _vpnUp;
+                }
+            }
+        }
+
+        public string VpnAdapter
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return _vpnAdapter;
                 }
             }
         }
@@ -170,8 +181,9 @@ namespace ZapretHappTray
 
         private void Tick()
         {
-            bool vpnUp = DetectVpn();
-            UpdateVpnState(vpnUp);
+            VpnAdapterInfo adapter = VpnDetector.FindActive();
+            bool vpnUp = adapter != null;
+            UpdateVpnState(vpnUp, vpnUp ? adapter.Display : string.Empty);
 
             bool installed;
             string status;
@@ -338,10 +350,11 @@ namespace ZapretHappTray
             }
         }
 
-        private void UpdateVpnState(bool vpnUp)
+        private void UpdateVpnState(bool vpnUp, string adapterName)
         {
             bool changed = false;
             bool current = false;
+            string currentAdapter = string.Empty;
             lock (_sync)
             {
                 if (!_vpnKnown)
@@ -350,13 +363,16 @@ namespace ZapretHappTray
                     _vpnUp = vpnUp;
                     _vpnCandidate = vpnUp;
                     _vpnHits = 0;
+                    _vpnAdapter = vpnUp ? adapterName : string.Empty;
                     changed = true;
                     current = _vpnUp;
+                    currentAdapter = _vpnAdapter;
                 }
                 else if (vpnUp == _vpnUp)
                 {
                     _vpnCandidate = vpnUp;
                     _vpnHits = 0;
+                    _vpnAdapter = vpnUp ? adapterName : string.Empty;
                 }
                 else if (vpnUp == _vpnCandidate)
                 {
@@ -366,8 +382,10 @@ namespace ZapretHappTray
                         _vpnUp = vpnUp;
                         _vpnCandidate = vpnUp;
                         _vpnHits = 0;
+                        _vpnAdapter = vpnUp ? adapterName : string.Empty;
                         changed = true;
                         current = _vpnUp;
+                        currentAdapter = _vpnAdapter;
                     }
                 }
                 else
@@ -380,27 +398,9 @@ namespace ZapretHappTray
             if (changed)
             {
                 AppLog.Write(current
-                    ? "Happ VPN подключён (найден TUN-интерфейс)."
-                    : "Happ VPN отключён (TUN-интерфейс не найден).");
+                    ? "VPN подключён: " + currentAdapter + "."
+                    : "VPN отключён.");
             }
-        }
-
-        private static bool DetectVpn()
-        {
-            NetworkInterface[] interfaces = NetworkInterface.GetAllNetworkInterfaces();
-            foreach (NetworkInterface nic in interfaces)
-            {
-                if (nic.OperationalStatus != OperationalStatus.Up)
-                {
-                    continue;
-                }
-                if (nic.Name != null &&
-                    nic.Name.StartsWith("happ-", StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
         }
 
         private void LogError(string message)

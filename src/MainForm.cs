@@ -237,6 +237,7 @@ namespace ZapretHappTray
                 new Font("Segoe UI", 8.25f, FontStyle.Regular, GraphicsUnit.Point),
                 Palette.Dim,
                 Palette.Card);
+            subtitle.AutoEllipsis = true;
             card.Controls.Add(subtitle);
         }
 
@@ -275,7 +276,7 @@ namespace ZapretHappTray
             Controls.Add(title);
 
             Label subtitle = MakeLabel(
-                "Автоматическое переключение обхода DPI при VPN Happ",
+                "Автоматическое переключение обхода DPI при активном VPN",
                 25,
                 52,
                 500,
@@ -285,7 +286,7 @@ namespace ZapretHappTray
                 Palette.Background);
             Controls.Add(subtitle);
 
-            AddCard(new Point(24, 82), "Happ VPN", out _vpnDot, out _vpnValue, out _vpnSub);
+            AddCard(new Point(24, 82), "VPN", out _vpnDot, out _vpnValue, out _vpnSub);
             AddCard(new Point(286, 82), "Zapret", out _zapretDot, out _zapretValue, out _zapretSub);
 
             _hint = MakeLabel(
@@ -310,7 +311,7 @@ namespace ZapretHappTray
                 Palette.Text,
                 Palette.Background));
             Controls.Add(MakeLabel(
-                "Следовать за состоянием Happ VPN",
+                "Следовать за состоянием VPN",
                 24,
                 262,
                 430,
@@ -413,7 +414,7 @@ namespace ZapretHappTray
             logBack.Controls.Add(_logView);
 
             Label footer = MakeLabel(
-                "Zapret × Happ 1.0  ·  служба zapret  ·  журнал: ZapretHappTray.log",
+                "Zapret × Happ 1.1  ·  служба zapret  ·  журнал: ZapretHappTray.log",
                 24,
                 616,
                 512,
@@ -472,7 +473,7 @@ namespace ZapretHappTray
             _menu.Font = new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Point);
             _menu.Padding = new Padding(2, 4, 2, 4);
 
-            _miVpn = new ToolStripMenuItem("Happ VPN: проверка");
+            _miVpn = new ToolStripMenuItem("VPN: проверка");
             _miVpn.Enabled = false;
             _miZapret = new ToolStripMenuItem("Zapret: проверка");
             _miZapret.Enabled = false;
@@ -811,6 +812,7 @@ namespace ZapretHappTray
 
             bool vpnKnown = _monitor.IsVpnKnown;
             bool vpnUp = _monitor.IsVpnUp;
+            string vpnAdapter = _monitor.VpnAdapter;
             string status = _monitor.ServiceStatus;
             bool installed = _monitor.ServiceInstalled;
             bool auto = _monitor.AutoMode;
@@ -824,19 +826,23 @@ namespace ZapretHappTray
             {
                 SetDot(_vpnDot, Palette.Dim);
                 SetText(_vpnValue, "Проверка...");
-                SetText(_vpnSub, "Поиск интерфейса Happ");
+                SetText(_vpnSub, "Поиск VPN-интерфейса");
             }
             else if (vpnUp)
             {
                 SetDot(_vpnDot, Palette.Green);
                 SetText(_vpnValue, "Подключён");
-                SetText(_vpnSub, "TUN-интерфейс активен");
+                SetText(
+                    _vpnSub,
+                    string.IsNullOrEmpty(vpnAdapter)
+                        ? "VPN-интерфейс активен"
+                        : "Интерфейс: " + vpnAdapter);
             }
             else
             {
                 SetDot(_vpnDot, Palette.Dim);
                 SetText(_vpnValue, "Отключён");
-                SetText(_vpnSub, "TUN-интерфейс не найден");
+                SetText(_vpnSub, "Активных VPN-интерфейсов нет");
             }
 
             // Zapret card
@@ -912,7 +918,7 @@ namespace ZapretHappTray
             }
             else if (auto && vpnKnown && vpnUp)
             {
-                hintText = "VPN активен — служба zapret остановлена автоматически, чтобы не мешать туннелю Happ.";
+                hintText = "VPN активен — служба zapret остановлена автоматически, чтобы не мешать VPN-туннелю.";
                 hintColor = Palette.Muted;
             }
             else if (auto)
@@ -1078,7 +1084,7 @@ namespace ZapretHappTray
             // Tray menu
             if (_menu != null)
             {
-                _miVpn.Text = "Happ VPN: " + vpnText;
+                _miVpn.Text = "VPN: " + vpnText;
                 _miZapret.Text = "Zapret: " + zapretText;
                 _miAuto.Checked = auto;
                 bool manualAvailable = !auto && installed && (status == "Running" || status == "Stopped");

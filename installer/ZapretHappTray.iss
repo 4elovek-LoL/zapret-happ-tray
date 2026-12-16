@@ -1,7 +1,7 @@
 ﻿; Zapret × Happ - Inno Setup 6 installer script
 
 #define MyAppName "Zapret × Happ"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "ZapretHappTray"
 #define MyAppExeName "ZapretHappTray.exe"
 #define MyAppTaskName "ZapretHappTray"

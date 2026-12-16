@@ -25,6 +25,7 @@ $sources = @(
     'AppLog.cs',
     'UiControls.cs',
     'NativeMethods.cs',
+    'VpnDetector.cs',
     'AssemblyInfo.cs'
 )
 
@@ -81,7 +82,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Installer build failed with exit code $LASTEXITCODE."
 }
 
-$installer = Join-Path $release 'ZapretHappTray-Setup-1.0.0.exe'
+$installer = Join-Path $release 'ZapretHappTray-Setup-1.1.0.exe'
 if (-not (Test-Path -LiteralPath $installer)) {
     throw "Installer was not created: $installer"
 }
