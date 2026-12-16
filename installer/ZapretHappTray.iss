@@ -1,4 +1,4 @@
-; Zapret × Happ - Inno Setup 6 installer script
+﻿; Zapret × Happ - Inno Setup 6 installer script
 
 #define MyAppName "Zapret × Happ"
 #define MyAppVersion "1.0.0"
