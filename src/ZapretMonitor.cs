@@ -1,5 +1,4 @@
 using System;
-using System.Net.NetworkInformation;
 using System.ServiceProcess;
 using System.Threading;
 
@@ -7,8 +6,6 @@ namespace ZapretHappTray
 {
     internal sealed class ZapretMonitor : IDisposable
     {
-        private readonly AppAutomation _apps;
-        public string AppMessage { get { return _apps==null ? "" : _apps.Message; } }
         private readonly string _serviceName;
         private readonly bool _readOnly;
         private readonly object _sync = new object();
@@ -19,11 +16,9 @@ namespace ZapretHappTray
         private bool _autoMode;
         private bool _vpnKnown;
         private bool _vpnUp;
-        private readonly StableState _stable = new StableState();
-        private volatile Rules _rules;
-        private string _adapter = "";
-        public string Adapter { get { lock (_sync) return _adapter; } }
-        public void Configure(Rules rules) { _rules = rules; _wake.Set(); }
+        private bool _vpnCandidate;
+        private int _vpnHits;
+        private string _vpnAdapter = string.Empty;
         private string _serviceStatus = "Unknown";
         private bool _serviceInstalled;
         private string _lastError = string.Empty;
@@ -32,13 +27,11 @@ namespace ZapretHappTray
         private string _lastLogMessage = string.Empty;
         private DateTime _lastLogAt = DateTime.MinValue;
 
-        public ZapretMonitor(string serviceName, bool autoMode, bool readOnly, Rules rules)
+        public ZapretMonitor(string serviceName, bool autoMode, bool readOnly)
         {
-            _rules = rules;
             _serviceName = serviceName;
             _autoMode = autoMode;
             _readOnly = readOnly;
-            if (!readOnly) _apps=new AppAutomation();
             _thread = new Thread(MonitorLoop);
             _thread.IsBackground = true;
             _thread.Name = "ZapretHappMonitor";
@@ -74,6 +67,17 @@ namespace ZapretHappTray
                 lock (_sync)
                 {
                     return _vpnUp;
+                }
+            }
+        }
+
+        public string VpnAdapter
+        {
+            get
+            {
+                lock (_sync)
+                {
+                    return _vpnAdapter;
                 }
             }
         }
@@ -169,38 +173,17 @@ namespace ZapretHappTray
                 }
                 catch (Exception ex)
                 {
-                    lock (_sync) { _vpnKnown = false; }
                     LogError("Ошибка мониторинга: " + ex.Message);
                 }
-                if (!_stop) _wake.WaitOne(500);
+                _wake.WaitOne(500);
             }
-            if (_apps!=null) _apps.Dispose();
         }
 
         private void Tick()
         {
-            string detected = Detector.Detect(_rules);
-            bool changed = _stable.Update(detected);
-            lock (_sync)
-            {
-                _vpnKnown = _stable.Ready;
-                if (changed)
-                {
-                    _adapter = detected;
-                    _vpnUp = detected.Length > 0;
-                    AppLog.Write(_vpnUp ? "VPN подключён · " + detected : "VPN отключён.");
-                }
-            }
-
-            if (_apps!=null)
-            {
-                try
-                {
-                    if (!AutoMode) _apps.Reset();
-                    else if (_stable.Ready && !_stop) _apps.Tick(_rules, detected.Length>0);
-                }
-                catch(Exception ex) { LogError("Ошибка правила приложения: "+ex.Message); }
-            }
+            VpnAdapterInfo adapter = VpnDetector.FindActive();
+            bool vpnUp = adapter != null;
+            UpdateVpnState(vpnUp, vpnUp ? adapter.Display : string.Empty);
 
             bool installed;
             string status;
@@ -237,27 +220,70 @@ namespace ZapretHappTray
                 return;
             }
 
-            bool automatic;
-            int command;
+            bool shouldRun;
+            bool actionNeeded = false;
+            bool automatic = false;
+
             lock (_sync)
             {
-                if (DateTime.UtcNow < _backoffUntil || (status != "Running" && status != "Stopped")) return;
-                automatic = _autoMode;
-                command = Decide(automatic, _vpnKnown, _vpnUp, status, _manualCommand);
-                _manualCommand = 0;
-                if (command == 0 && (!automatic || _vpnKnown)) _lastError = string.Empty;
-            }
-            if (command != 0 && !_readOnly && !_stop)
-                PerformServiceAction(command > 0, automatic);
-        }
+                if (DateTime.UtcNow < _backoffUntil)
+                {
+                    return;
+                }
+                if (status == "StartPending" || status == "StopPending")
+                {
+                    return;
+                }
+                if (status != "Running" && status != "Stopped")
+                {
+                    return;
+                }
 
-        // 1 starts zapret, -1 stops it. Never start during an unconfirmed disconnect.
-        internal static int Decide(bool auto, bool known, bool vpn, string service, int manual)
-        {
-            if (service != "Running" && service != "Stopped") return 0;
-            int wanted = auto ? (!known ? 0 : vpn ? -1 : 1) : manual;
-            if ((wanted > 0 && service == "Running") || (wanted < 0 && service == "Stopped")) return 0;
-            return wanted;
+                if (_autoMode)
+                {
+                    bool wantRunning = !_vpnUp;
+                    bool isRunning = (status == "Running");
+                    if (wantRunning != isRunning)
+                    {
+                        shouldRun = wantRunning;
+                        actionNeeded = true;
+                        automatic = true;
+                    }
+                    else
+                    {
+                        shouldRun = wantRunning;
+                        actionNeeded = false;
+                    }
+                }
+                else
+                {
+                    if (_manualCommand == 0)
+                    {
+                        shouldRun = false;
+                        actionNeeded = false;
+                    }
+                    else
+                    {
+                        int command = _manualCommand;
+                        _manualCommand = 0;
+                        shouldRun = command > 0;
+                        bool isRunning = (status == "Running");
+                        actionNeeded = (shouldRun != isRunning);
+                    }
+                }
+            }
+
+            if (!actionNeeded)
+            {
+                return;
+            }
+
+            if (_readOnly)
+            {
+                return;
+            }
+
+            PerformServiceAction(shouldRun, automatic);
         }
 
         private void PerformServiceAction(bool shouldRun, bool automatic)
@@ -321,6 +347,59 @@ namespace ZapretHappTray
                     _backoffUntil = DateTime.UtcNow.AddSeconds(5);
                 }
                 AppLog.Write("Ошибка управления службой zapret: " + ex.Message);
+            }
+        }
+
+        private void UpdateVpnState(bool vpnUp, string adapterName)
+        {
+            bool changed = false;
+            bool current = false;
+            string currentAdapter = string.Empty;
+            lock (_sync)
+            {
+                if (!_vpnKnown)
+                {
+                    _vpnKnown = true;
+                    _vpnUp = vpnUp;
+                    _vpnCandidate = vpnUp;
+                    _vpnHits = 0;
+                    _vpnAdapter = vpnUp ? adapterName : string.Empty;
+                    changed = true;
+                    current = _vpnUp;
+                    currentAdapter = _vpnAdapter;
+                }
+                else if (vpnUp == _vpnUp)
+                {
+                    _vpnCandidate = vpnUp;
+                    _vpnHits = 0;
+                    _vpnAdapter = vpnUp ? adapterName : string.Empty;
+                }
+                else if (vpnUp == _vpnCandidate)
+                {
+                    _vpnHits++;
+                    if (_vpnHits >= 2)
+                    {
+                        _vpnUp = vpnUp;
+                        _vpnCandidate = vpnUp;
+                        _vpnHits = 0;
+                        _vpnAdapter = vpnUp ? adapterName : string.Empty;
+                        changed = true;
+                        current = _vpnUp;
+                        currentAdapter = _vpnAdapter;
+                    }
+                }
+                else
+                {
+                    _vpnCandidate = vpnUp;
+                    _vpnHits = 1;
+                }
+            }
+
+            if (changed)
+            {
+                AppLog.Write(current
+                    ? "VPN подключён: " + currentAdapter + "."
+                    : "VPN отключён.");
             }
         }
 

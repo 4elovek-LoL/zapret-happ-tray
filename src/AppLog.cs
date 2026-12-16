@@ -45,8 +45,6 @@ namespace ZapretHappTray
             _logPath = AppPaths.LogPath;
         }
 
-        public static bool Preview;
-
         public static string FilePath
         {
             get { return _logPath; }
@@ -88,7 +86,6 @@ namespace ZapretHappTray
                 }
                 _version++;
 
-                if (Preview) return;
                 try
                 {
                     if (File.Exists(_logPath) && (new FileInfo(_logPath).Length > 1024 * 1024))

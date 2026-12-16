@@ -17,7 +17,7 @@ if (-not $csc) {
 }
 
 $sources = @(
-    'Program.cs','ApplicationRules.cs','AppEditor.cs','Rules.cs','RulesForm.cs','HostList.cs',
+    'Program.cs',
     'MainForm.cs',
     'ZapretMonitor.cs',
     'StartupTask.cs',
@@ -25,6 +25,7 @@ $sources = @(
     'AppLog.cs',
     'UiControls.cs',
     'NativeMethods.cs',
+    'VpnDetector.cs',
     'AssemblyInfo.cs'
 )
 
@@ -37,7 +38,7 @@ $cscArgs = @(
     ('/win32icon:' + (Join-Path $src 'app.ico')),
     ('/win32manifest:' + (Join-Path $src 'app.manifest')),
     ('/out:' + (Join-Path $dist 'ZapretHappTray.exe')),
-    '/r:System.dll','/r:System.Web.Extensions.dll',
+    '/r:System.dll',
     '/r:System.Core.dll',
     '/r:System.Drawing.dll',
     '/r:System.Windows.Forms.dll',
@@ -59,12 +60,7 @@ finally {
     Pop-Location
 }
 
-$framework = Split-Path -Parent $csc
-& $csc /nologo /target:exe /platform:x64 /optimize+ /codepage:65001 "/out:$dist\VpnBridge21.exe" /r:System.Web.Extensions.dll /r:System.ServiceProcess.dll /r:System.Windows.Forms.dll "/r:$framework\WPF\UIAutomationClient.dll" "/r:$framework\WPF\UIAutomationTypes.dll" "/r:$framework\WPF\WindowsBase.dll" "$root\bridge\Bridge.cs" "$src\Rules.cs" "$src\AppLog.cs"
-if ($LASTEXITCODE -ne 0) { throw "Bridge compilation failed." }
-& $csc /nologo /target:winexe /main:ZapretHappTray.AppSwitch /platform:x64 /optimize+ /codepage:65001 "/out:$dist\AppSwitch.exe" /r:System.Web.Extensions.dll /r:System.ServiceProcess.dll /r:System.Windows.Forms.dll "/r:$framework\WPF\UIAutomationClient.dll" "/r:$framework\WPF\UIAutomationTypes.dll" "/r:$framework\WPF\WindowsBase.dll" "$root\bridge\Bridge.cs" "$src\Rules.cs" "$src\AppLog.cs" "$root\bridge\AppSwitch.cs"
-if ($LASTEXITCODE -ne 0) { throw "AppSwitch compilation failed." }
-$isccCandidates = @((Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'))
+$isccCandidates = @()
 if (${env:ProgramFiles(x86)}) {
     $isccCandidates += (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe')
 }
@@ -86,7 +82,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "Installer build failed with exit code $LASTEXITCODE."
 }
 
-$installer = Join-Path $release 'ZapretHappTray-Setup-2.1.0.exe'
+$installer = Join-Path $release 'ZapretHappTray-Setup-1.1.0.exe'
 if (-not (Test-Path -LiteralPath $installer)) {
     throw "Installer was not created: $installer"
 }
