@@ -1,0 +1,8 @@
+dist/
+release/
+*.log
+settings.ini
+*.user
+.vs/
+obj/
+bin/
