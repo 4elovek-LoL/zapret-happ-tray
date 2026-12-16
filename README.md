@@ -1,5 +1,7 @@
 # Zapret × Happ
 
+🌐 **Сайт проекта:** <https://4elovek-lol.github.io/zapret-happ-tray/>
+
 Приложение для системного трея Windows, которое автоматически управляет службой
 `zapret` при подключении VPN. Несмотря на название, поддерживается не только
 Happ: приложение определяет активный VPN-туннель по имени и описанию сетевого
@@ -56,7 +58,8 @@ VMware, Docker, Teredo и подобные.
 
 ## Установка
 
-1. Скачай `ZapretHappTray-Setup-1.1.0.exe` со страницы
+1. Скачай `ZapretHappTray-Setup-1.1.0.exe` с
+   [сайта проекта](https://4elovek-lol.github.io/zapret-happ-tray/) или со страницы
    [Releases](https://github.com/4elovek-LoL/zapret-happ-tray/releases/latest).
 2. Запусти установщик и подтверди запрос UAC.
 3. При завершении установки приложение можно сразу запустить.
@@ -117,6 +120,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```text
 src/        исходный код приложения (C#, WinForms)
 installer/  сценарий Inno Setup для установщика
+docs/       сайт проекта для GitHub Pages
 tools/      генератор иконки (необязательно)
 build.ps1   сборка приложения и установщика
 ```
